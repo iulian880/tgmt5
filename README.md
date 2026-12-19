@@ -41,6 +41,18 @@ The desktop interface uses PySide6 and qasync. SQLAlchemy and Alembic manage loc
 
 [Signal review](docs/screenshots/02-signals.png) · [Risk settings](docs/screenshots/04-risk.png) · [Position management](docs/screenshots/03-positions.png) · [Trade history](docs/screenshots/06-history.png)
 
+## Two cases to try without a live account
+
+The [execution tests](tests/test_engine.py) use a simulated broker. One test sends an incomplete message with no stop price. TGMT5 asks for manual review and sends no order. Another simulates a broker accepting the order before the reply times out. Reconciliation finds the open position and the test checks that there was just one submission.
+
+Run both cases in the activated development environment.
+
+```sh
+python -m pytest -q tests/test_engine.py -k "ambiguous_goes_to_manual_review or timeout_but_executed"
+```
+
+[Check the Windows packaging run](https://github.com/iulian880/tgmt5/actions/workflows/build.yml) for the installer, portable build and sandbox launch check.
+
 ## Verification
 
 Run `python -m pytest -q` in the activated development environment. The default suite excludes the [optional demo integration test](tests/test_demo_e2e.py), which requires Windows, explicit consent and demo credentials. It opens and closes a demo order.
