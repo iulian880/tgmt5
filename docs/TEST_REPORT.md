@@ -1,6 +1,6 @@
 # Test report
 
-Latest run: 2026-11-22 on macOS (Python 3.13, Qt offscreen) for **v0.5.0**. GitHub Actions runs the same suite on Windows and Ubuntu for Python 3.12–3.14, then builds and smoke-tests the Windows executables (`TGMT5-Setup` and `TGMT5-Portable`).
+Recorded run on 2026-11-22 on macOS (Python 3.13, Qt offscreen) for **v0.5.0**. GitHub Actions runs the same suite on Windows and Ubuntu for Python 3.12–3.14. Packaging runs separately.
 
 ```
 $ QT_QPA_PLATFORM=offscreen pytest -q
@@ -38,7 +38,7 @@ Previous runs:
 - **The real MetaTrader5 package and terminal.** It is Windows-only. `RealMT5Gateway` is a thin mapping written against the documented API (`initialize`, `account_info`, `symbol_info`, `order_calc_profit`, `order_send`, …) and was not executed against a live terminal on macOS. Its server-time conversion, offset reset, and expiration handling are unit-tested with a stand-in module. Run `pytest -m demo_e2e` on Windows to verify against a live DEMO terminal.
 - **The real Telegram network.** The live MTProto login flow, `iter_dialogs`, real event delivery and network reconnect behaviour of Telethon were not exercised against Telegram's servers; only the adapter's event conversion, handler deduplication, and error handling were tested with stub clients/events.
 - **IC Markets-specific broker behaviour.** Symbol names, filling modes, stops levels and whether order comments are preserved come from the terminal at runtime. Reconciliation depends on the broker keeping the order comment (client tag). If a broker overwrote comments, an uncertain order would be marked `FAILED` and the position would appear as an "orphan" (magic number match) in the recovery report, so it would be flagged rather than duplicated.
-- **Windows executables & installer (`TGMT5-Setup` / `TGMT5-Portable`).** Cannot be built on macOS; verified on every push/PR by the Windows GitHub Actions workflow (`build.yml`), which runs `pytest`, builds and signs both executables, and runs a 40-second `--sandbox` smoke test asserting clean startup and zero `ERROR`/`CRITICAL` log entries.
+- **Windows executables & installer (`TGMT5-Setup` / `TGMT5-Portable`).** The [Windows workflow](../.github/workflows/build.yml) builds both packages and runs a 40-second sandbox smoke test on the portable executable only. This check does not exercise installation or upgrades.
 - **Visual review** used offscreen renders on macOS (`QT_QPA_PLATFORM=offscreen`) across both dark and light themes. On Windows the UI uses Segoe UI Variable.
 
 ## Known limitations
