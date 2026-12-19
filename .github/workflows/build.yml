@@ -1,17 +1,15 @@
-# Builds the Windows executables on every push and pull request:
-#   TGMT5-Portable-<version>.exe  one self-contained file, no installation
-#   TGMT5-Setup-<version>.exe     Inno Setup installer
-# Both are started once in --sandbox mode to prove the frozen app really boots.
-# On main, they are published to the GitHub Release v<version> (created if it does not exist).
+# Build both packages and smoke-test the portable executable.
+# Publish once, only on a pushed tag matching the package version.
 name: build
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: build-${{ github.ref }}
@@ -19,6 +17,8 @@ concurrency:
 
 jobs:
   windows-exe:
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     runs-on: windows-latest
     env:
       QT_QPA_PLATFORM: offscreen   # for the GUI smoke test inside pytest only
@@ -73,20 +73,29 @@ jobs:
             TGMT5-Portable-*.exe
             TGMT5-Setup-*.exe
           if-no-files-found: error
-      - name: Publish GitHub Release v${{ steps.ver.outputs.version }}
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+  publish:
+    needs: windows-exe
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: TGMT5-${{ needs.windows-exe.outputs.version }}-windows
+      - name: Create release for matching version tag
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $v = "${{ steps.ver.outputs.version }}"
+          $v = "${{ needs.windows-exe.outputs.version }}"
           $files = @("TGMT5-Portable-$v.exe", "TGMT5-Setup-$v.exe")
-          gh release view "v$v" *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload "v$v" @files --clobber
-          } else {
-            $notes = "docs/release-notes/v$v.md"
-            if (Test-Path $notes) { gh release create "v$v" @files --target $env:GITHUB_SHA --title "TGMT5 $v" --notes-file $notes --latest }
-            else { gh release create "v$v" @files --target $env:GITHUB_SHA --title "TGMT5 $v" --generate-notes --latest }
-          }
-          if ($LASTEXITCODE -ne 0) { throw "gh release failed" }
+          if ($env:GITHUB_REF_NAME -cne "v$v") { throw "Tag must match pyproject.toml version v$v" }
+          $notes = "docs/release-notes/v$v.md"
+          if (Test-Path $notes) { gh release create "v$v" @files --verify-tag --title "TGMT5 $v" --notes-file $notes }
+          else { gh release create "v$v" @files --verify-tag --title "TGMT5 $v" --generate-notes }
+          if ($LASTEXITCODE -ne 0) { throw "Release creation failed. Existing assets are never replaced." }
